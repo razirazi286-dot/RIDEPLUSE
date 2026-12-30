@@ -1,0 +1,264 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable hardened helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isFiniteInRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalNumberRange(data, key, minVal, maxVal) {
+      return !(key in data) || isFiniteInRange(data[key], minVal, maxVal);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'displayName', 'bikeName', 'modelYear',
+          'odometerKm', 'tripAKm', 'tripBKm', 'tankCapacityL',
+          'currentFuelPct', 'baselineKmPerL', 'currencySymbol',
+          'units', 'theme', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'displayName', 'photoURL', 'bikeName', 'modelYear',
+          'odometerKm', 'tripAKm', 'tripBKm', 'tankCapacityL',
+          'currentFuelPct', 'baselineKmPerL', 'currencySymbol',
+          'units', 'theme', 'lastBluetoothDeviceName', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidOptionalString(data, 'photoURL', 500)
+        && data.bikeName is string && data.bikeName.size() > 0 && data.bikeName.size() <= 80
+        && data.modelYear is string && data.modelYear.size() <= 10
+        && isFiniteInRange(data.odometerKm, 0, 5000000)
+        && isFiniteInRange(data.tripAKm, 0, 500000)
+        && isFiniteInRange(data.tripBKm, 0, 500000)
+        && isFiniteInRange(data.tankCapacityL, 0.5, 200)
+        && isFiniteInRange(data.currentFuelPct, 0, 100)
+        && isFiniteInRange(data.baselineKmPerL, 1, 200)
+        && data.currencySymbol is string && data.currencySymbol.size() > 0 && data.currencySymbol.size() <= 6
+        && data.units in ['metric', 'imperial']
+        && data.theme in ['dark', 'light']
+        && isValidOptionalString(data, 'lastBluetoothDeviceName', 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidServiceItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'intervalKm', 'lastDoneOdoKm', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'intervalKm', 'lastDoneOdoKm', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && isFiniteInRange(data.intervalKm, 50, 200000)
+        && isFiniteInRange(data.lastDoneOdoKm, 0, 5000000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFuelLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'dateMs', 'odometerKm', 'liters', 'totalCost', 'fullTank', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'dateMs', 'odometerKm', 'liters', 'totalCost', 'fullTank', 'note', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && isFiniteInRange(data.dateMs, 0, 9000000000000)
+        && isFiniteInRange(data.odometerKm, 0, 5000000)
+        && isFiniteInRange(data.liters, 0.01, 500)
+        && isFiniteInRange(data.totalCost, 0, 100000)
+        && data.fullTank is bool
+        && isValidOptionalString(data, 'note', 140)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRideRecord(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'startedAtMs', 'endedAtMs', 'durationSeconds',
+          'distanceKm', 'avgSpeedKmh', 'maxSpeedKmh', 'fuelUsedLiters', 'isDemo', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'startedAtMs', 'endedAtMs', 'durationSeconds',
+          'distanceKm', 'avgSpeedKmh', 'maxSpeedKmh', 'fuelUsedLiters', 'isDemo',
+          'originLat', 'originLng', 'destLat', 'destLng', 'destinationLabel', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && isFiniteInRange(data.startedAtMs, 0, 9000000000000)
+        && isFiniteInRange(data.endedAtMs, 0, 9000000000000)
+        && isFiniteInRange(data.durationSeconds, 0, 604800)
+        && isFiniteInRange(data.distanceKm, 0, 50000)
+        && isFiniteInRange(data.avgSpeedKmh, 0, 400)
+        && isFiniteInRange(data.maxSpeedKmh, 0, 500)
+        && isFiniteInRange(data.fuelUsedLiters, 0, 1000)
+        && data.isDemo is bool
+        && isValidOptionalNumberRange(data, 'originLat', -90, 90)
+        && isValidOptionalNumberRange(data, 'originLng', -180, 180)
+        && isValidOptionalNumberRange(data, 'destLat', -90, 90)
+        && isValidOptionalNumberRange(data, 'destLng', -180, 180)
+        && isValidOptionalString(data, 'destinationLabel', 120)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDestinationPin(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'label', 'lat', 'lng', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'label', 'lat', 'lng', 'source', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.label is string && data.label.size() > 0 && data.label.size() <= 120
+        && isFiniteInRange(data.lat, -90, 90)
+        && isFiniteInRange(data.lng, -180, 180)
+        && data.source in ['paste', 'search', 'map-click']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'bikeName', 'modelYear',
+          'odometerKm', 'tripAKm', 'tripBKm', 'tankCapacityL',
+          'currentFuelPct', 'baselineKmPerL', 'currencySymbol',
+          'units', 'theme', 'lastBluetoothDeviceName', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subcollection: Service Schedule
+      match /services/{serviceId} {
+        allow get: if isValidId(userId) && isValidId(serviceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(serviceId)
+          && isOwner(userId)
+          && isValidServiceItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if isValidId(userId)
+          && isValidId(serviceId)
+          && isOwner(userId)
+          && isValidServiceItem(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'intervalKm', 'lastDoneOdoKm', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(serviceId) && isOwner(userId);
+      }
+
+      // Subcollection: Fuel Fill-Up Logs
+      match /fuelLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isOwner(userId)
+          && isValidFuelLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // Subcollection: Ride History
+      match /rides/{rideId} {
+        allow get: if isValidId(userId) && isValidId(rideId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(rideId)
+          && isOwner(userId)
+          && isValidRideRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(rideId) && isOwner(userId);
+      }
+
+      // Subcollection: Saved Coordinates / Pins
+      match /pins/{pinId} {
+        allow get: if isValidId(userId) && isValidId(pinId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(pinId)
+          && isOwner(userId)
+          && isValidDestinationPin(incoming(), userId)
+          && incoming().createdAt == request.time
+          && hasParentUser(userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(pinId) && isOwner(userId);
+      }
+    }
+  }
+}

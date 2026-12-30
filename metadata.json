@@ -1,0 +1,6 @@
+{
+  "name": "RidePulse",
+  "description": "Modern motorcycle ride companion with live Google Maps routing, coordinate and link pasting, running mileage tracking, and fuel economy logs.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

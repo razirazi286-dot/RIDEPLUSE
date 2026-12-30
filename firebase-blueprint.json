@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private rider account profile, bike configuration, odometer, and display preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the rider owning this profile."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Verified Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name shown in the rider account menu."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google profile photo URL."
+        },
+        "bikeName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Motorcycle or scooter name."
+        },
+        "modelYear": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Model year text."
+        },
+        "odometerKm": {
+          "type": "number",
+          "description": "Total odometer reading in kilometers."
+        },
+        "tripAKm": {
+          "type": "number",
+          "description": "Trip A counter in kilometers."
+        },
+        "tripBKm": {
+          "type": "number",
+          "description": "Trip B counter in kilometers."
+        },
+        "tankCapacityL": {
+          "type": "number",
+          "description": "Fuel tank capacity in liters."
+        },
+        "currentFuelPct": {
+          "type": "number",
+          "description": "Current estimated fuel level percentage (0-100)."
+        },
+        "baselineKmPerL": {
+          "type": "number",
+          "description": "Baseline estimated fuel economy in km/L."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "maxLength": 6,
+          "description": "Currency symbol for fuel costs."
+        },
+        "units": {
+          "type": "string",
+          "enum": ["metric", "imperial"],
+          "description": "Distance and fuel unit preference."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "UI color scheme preference."
+        },
+        "lastBluetoothDeviceName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional last paired BLE scooter device name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "bikeName",
+        "modelYear",
+        "odometerKm",
+        "tripAKm",
+        "tripBKm",
+        "tankCapacityL",
+        "currentFuelPct",
+        "baselineKmPerL",
+        "currencySymbol",
+        "units",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Maintenance interval item tied to a rider's odometer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "intervalKm": {
+          "type": "number"
+        },
+        "lastDoneOdoKm": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "intervalKm",
+        "lastDoneOdoKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FuelLog": {
+      "title": "FuelLog",
+      "description": "Fuel fill-up log entry used to calculate real running mileage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateMs": {
+          "type": "number"
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "liters": {
+          "type": "number"
+        },
+        "totalCost": {
+          "type": "number"
+        },
+        "fullTank": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dateMs",
+        "odometerKm",
+        "liters",
+        "totalCost",
+        "fullTank",
+        "createdAt"
+      ]
+    },
+    "RideRecord": {
+      "title": "RideRecord",
+      "description": "Compact summary record of a completed GPS or demo ride.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "startedAtMs": {
+          "type": "number"
+        },
+        "endedAtMs": {
+          "type": "number"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "distanceKm": {
+          "type": "number"
+        },
+        "avgSpeedKmh": {
+          "type": "number"
+        },
+        "maxSpeedKmh": {
+          "type": "number"
+        },
+        "fuelUsedLiters": {
+          "type": "number"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "originLat": {
+          "type": "number"
+        },
+        "originLng": {
+          "type": "number"
+        },
+        "destLat": {
+          "type": "number"
+        },
+        "destLng": {
+          "type": "number"
+        },
+        "destinationLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "startedAtMs",
+        "endedAtMs",
+        "durationSeconds",
+        "distanceKm",
+        "avgSpeedKmh",
+        "maxSpeedKmh",
+        "fuelUsedLiters",
+        "isDemo",
+        "createdAt"
+      ]
+    },
+    "DestinationPin": {
+      "title": "DestinationPin",
+      "description": "Saved destination coordinate or Google Maps pin.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["paste", "search", "map-click"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "label", "lat", "lng", "source", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile, bike calibration, and preferences."
+    },
+    "/users/{userId}/services/{serviceId}": {
+      "schema": {
+        "$ref": "#/entities/ServiceItem"
+      },
+      "description": "Maintenance intervals scoped to a rider."
+    },
+    "/users/{userId}/fuelLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/FuelLog"
+      },
+      "description": "Fuel fill-up history scoped to a rider."
+    },
+    "/users/{userId}/rides/{rideId}": {
+      "schema": {
+        "$ref": "#/entities/RideRecord"
+      },
+      "description": "Completed ride summaries scoped to a rider."
+    },
+    "/users/{userId}/pins/{pinId}": {
+      "schema": {
+        "$ref": "#/entities/DestinationPin"
+      },
+      "description": "Saved Google Maps destination coordinates scoped to a rider."
+    }
+  }
+}
